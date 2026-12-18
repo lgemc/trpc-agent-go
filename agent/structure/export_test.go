@@ -557,6 +557,36 @@ func TestExport_PreservesAndClonesAnyOf(t *testing.T) {
 	require.Equal(t, "string", exported.OutputSchema.AnyOf[0].Items.Properties["data"].AnyOf[0].Type)
 }
 
+func TestExport_ClonesCombiningKeywords(t *testing.T) {
+	schema := &tool.Schema{
+		OneOf: []*tool.Schema{{Type: "string"}, {Type: "integer"}},
+		AllOf: []*tool.Schema{{Type: "object"}},
+		Not:   &tool.Schema{Type: "null"},
+	}
+	exporter := &customExporterAgent{
+		testAgent: &testAgent{name: "root"},
+		snapshot: &Snapshot{
+			EntryNodeID: "root",
+			Nodes:       []Node{{NodeID: "root", Kind: NodeKindAgent, Name: "root"}},
+			Surfaces: []Surface{{
+				NodeID: "root", Type: SurfaceTypeTool,
+				Value: SurfaceValue{Tools: []ToolRef{{ID: "read", InputSchema: schema}}},
+			}},
+		},
+	}
+	snapshot, err := Export(context.Background(), exporter)
+	require.NoError(t, err)
+	exported := snapshot.Surfaces[0].Value.Tools[0].InputSchema
+	require.Equal(t, schema, exported)
+
+	schema.OneOf[0].Type = "boolean"
+	schema.AllOf[0].Type = "array"
+	schema.Not.Type = "string"
+	require.Equal(t, "string", exported.OneOf[0].Type)
+	require.Equal(t, "object", exported.AllOf[0].Type)
+	require.Equal(t, "null", exported.Not.Type)
+}
+
 func TestCloneHelpers_CloneFewShotAndSchemaValues(t *testing.T) {
 	originalFewShot := []FewShotExample{
 		{

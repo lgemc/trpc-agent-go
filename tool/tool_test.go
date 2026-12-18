@@ -74,6 +74,38 @@ func TestSchemaAnyOfJSON(t *testing.T) {
 	}
 }
 
+func TestSchemaCombiningKeywordsJSON(t *testing.T) {
+	schema := &Schema{
+		OneOf: []*Schema{{Type: "string"}, {Type: "integer"}},
+		AllOf: []*Schema{{Type: "object"}},
+		Not:   &Schema{Type: "null"},
+	}
+	data, err := json.Marshal(schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"oneOf":[{"type":"string"},{"type":"integer"}],"allOf":[{"type":"object"}],"not":{"type":"null"}}`
+	if string(data) != want {
+		t.Fatalf("unexpected schema JSON: %s", data)
+	}
+	var decoded Schema
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if len(decoded.OneOf) != 2 || decoded.OneOf[1].Type != "integer" ||
+		len(decoded.AllOf) != 1 || decoded.Not == nil || decoded.Not.Type != "null" {
+		t.Fatalf("combining keywords were not preserved: %+v", decoded)
+	}
+	empty := &Schema{Type: "integer", OneOf: []*Schema{}, AllOf: []*Schema{}}
+	data, err = json.Marshal(empty)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != `{"type":"integer"}` {
+		t.Fatalf("empty combining keywords were not omitted: %s", data)
+	}
+}
+
 func TestSchemaPatternJSON(t *testing.T) {
 	schema := &Schema{Type: "string", Pattern: "^[a-z0-9_-]+$"}
 	data, err := json.Marshal(schema)

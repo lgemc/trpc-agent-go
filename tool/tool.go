@@ -67,6 +67,16 @@ type Schema struct {
 	// this schema still apply; leave Type empty to allow different types.
 	// A nil or empty slice omits the anyOf constraint.
 	AnyOf []*Schema `json:"anyOf,omitempty"`
+	// OneOf requires a value to match exactly one branch. Other fields on
+	// this schema still apply; leave Type empty to allow different types.
+	// A nil or empty slice omits the oneOf constraint.
+	OneOf []*Schema `json:"oneOf,omitempty"`
+	// AllOf requires a value to match every branch. Other fields on this
+	// schema still apply. A nil or empty slice omits the allOf constraint.
+	AllOf []*Schema `json:"allOf,omitempty"`
+	// Not requires a value to not match the given schema. A nil value omits
+	// the not constraint.
+	Not *Schema `json:"not,omitempty"`
 	// Pattern restricts string values to a regular expression.
 	Pattern  string   `json:"pattern,omitempty"`
 	Required []string `json:"required,omitempty"`

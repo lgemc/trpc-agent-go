@@ -288,6 +288,41 @@ func requireConvertedJSON(t *testing.T, input, want string) {
 	require.Equal(t, compact.String(), string(got))
 }
 
+func TestConvertMCPSchema_CombiningKeywords(t *testing.T) {
+	requireConvertedJSON(t, `{
+		"type": "object",
+		"properties": {
+			"target": {
+				"oneOf": [
+					{"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]},
+					{"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
+					"ignored"
+				],
+				"description": "id or name"
+			},
+			"limit": {"allOf": [{"type": "integer"}], "not": {"type": "string"}}
+		},
+		"oneOf": [{"required": ["target"]}, {"required": ["limit"]}],
+		"not": {"$ref": "#/$defs/Banned"},
+		"$defs": {"Banned": {"allOf": [{"type": "null"}]}}
+	}`, `{
+		"type": "object",
+		"oneOf": [{"required": ["target"]}, {"required": ["limit"]}],
+		"not": {"$ref": "#/$defs/Banned"},
+		"properties": {
+			"limit": {"allOf": [{"type": "integer"}], "not": {"type": "string"}},
+			"target": {
+				"description": "id or name",
+				"oneOf": [
+					{"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}},
+					{"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}}
+				]
+			}
+		},
+		"$defs": {"Banned": {"allOf": [{"type": "null"}]}}
+	}`)
+}
+
 func TestConvertMCPSchema_Basic(t *testing.T) {
 	mcpSchema := map[string]any{
 		"type":        "object",

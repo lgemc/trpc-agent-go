@@ -57,8 +57,37 @@ func convertMCPSchemaToSchema(mcpSchema any) *tool.Schema {
 	if defsVal, ok := schemaMap["$defs"].(map[string]any); ok {
 		schema.Defs = convertDefs(defsVal)
 	}
+	applyCombiningKeywords(schema, schemaMap)
 
 	return schema
+}
+
+// applyCombiningKeywords copies the oneOf, allOf, and not composition keywords
+// from schemaMap onto schema. Branches that are not JSON objects are skipped.
+// The anyOf keyword is not read here; applyJSONSchemaType produces anyOf
+// branches from type arrays.
+func applyCombiningKeywords(schema *tool.Schema, schemaMap map[string]any) {
+	schema.OneOf = convertSchemaList(schemaMap["oneOf"])
+	schema.AllOf = convertSchemaList(schemaMap["allOf"])
+	if notMap, ok := schemaMap["not"].(map[string]any); ok {
+		schema.Not = convertMCPSchemaToSchema(notMap)
+	}
+}
+
+// convertSchemaList converts a JSON array of schema objects. It returns nil
+// when value is not an array or contains no schema objects.
+func convertSchemaList(value any) []*tool.Schema {
+	items, ok := value.([]any)
+	if !ok {
+		return nil
+	}
+	var out []*tool.Schema
+	for _, item := range items {
+		if itemMap, ok := item.(map[string]any); ok {
+			out = append(out, convertMCPSchemaToSchema(itemMap))
+		}
+	}
+	return out
 }
 
 // applyJSONSchemaType copies a JSON Schema type keyword onto schema.
@@ -146,6 +175,7 @@ func convertProperties(props map[string]any) map[string]*tool.Schema {
 			if defsVal, ok := propMap["$defs"].(map[string]any); ok {
 				propSchema.Defs = convertDefs(defsVal)
 			}
+			applyCombiningKeywords(propSchema, propMap)
 			result[name] = propSchema
 		}
 	}
